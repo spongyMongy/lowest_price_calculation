@@ -1,0 +1,55 @@
+services:
+  app:
+    build: .
+    container_name: gallgall_api
+    ports:
+      - "8000:8000"
+    deploy:
+      resources:
+        limits:
+          memory: 1024M
+    environment:
+      - DATABASE_URL=postgresql://user:password@db:5432/gallgall
+      - REDIS_HOST=cache
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    volumes:
+      - .:/app
+
+  db:
+    image: postgres:15-alpine
+    container_name: gallgall_db
+    environment:
+      - POSTGRES_USER=user
+      - POSTGRES_PASSWORD=password #.env file, docker secrets, github/gitlab secrets can be used.
+      - POSTGRES_DB=gallgall
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d gallgall"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  cache:
+    image: redis:alpine
+    container_name: gallgall_cache
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+    ports:
+      - "6379:6379"
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+volumes:
+  pgdata:
